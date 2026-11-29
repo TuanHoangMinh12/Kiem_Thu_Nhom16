@@ -110,6 +110,8 @@ public abstract class HoangMinhTuan_KicapBaseTest_21130600_ASM8 {
         ChromeOptions options = new ChromeOptions();
         if (Boolean.parseBoolean(config("headless", "false"))) options.addArguments("--headless=new");
         options.addArguments("--window-size=1440,900", "--disable-notifications");
+        // Let alert-based tests explicitly accept/dismiss JavaScript confirmations.
+        options.setCapability("unhandledPromptBehavior", "ignore");
         driver = new ChromeDriver(options);  // Selenium Manager tự tìm ChromeDriver tương thích
         wait = new WebDriverWait(driver, Duration.ofSeconds(12));
     }
@@ -173,7 +175,22 @@ public abstract class HoangMinhTuan_KicapBaseTest_21130600_ASM8 {
         try { element.click(); }
         catch (ElementClickInterceptedException e) {
             ((JavascriptExecutor) driver).executeScript("arguments[0].scrollIntoView({block:'center'});", element);
-            element.click();
+            try {
+                // A swatch label can be covered by its own child span. Click the actual
+                // hit-tested child when it belongs to the requested control.
+                WebElement hitTarget = (WebElement) ((JavascriptExecutor) driver).executeScript(
+                        "const r=arguments[0].getBoundingClientRect(); return document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);", element);
+                if (hitTarget != null && (hitTarget.equals(element) || Boolean.TRUE.equals(
+                        ((JavascriptExecutor) driver).executeScript("return arguments[0].contains(arguments[1]);", element, hitTarget)))) {
+                    hitTarget.click();
+                } else {
+                    throw e;
+                }
+            } catch (ElementClickInterceptedException retryFailure) {
+                // Last resort for custom labels: dispatch the normal DOM click event so
+                // the label's associated radio and site click handlers still run.
+                ((JavascriptExecutor) driver).executeScript("arguments[0].click();", element);
+            }
         }
         pauseAfterAction(); // chờ sau khi nhấn nút / chọn phiên bản
     }
@@ -310,44 +327,104 @@ public abstract class HoangMinhTuan_KicapBaseTest_21130600_ASM8 {
         return required(By.xpath("//button[normalize-space(.)='–' or normalize-space(.)='-' or normalize-space(.)='−'] | //button[contains(@class,'minus')]"));
     }
     protected WebElement addButton() {
-        return required(By.xpath("//button[contains(normalize-space(.),'Thêm vào giỏ') or contains(normalize-space(.),'Mua ngay')] | //input[contains(@value,'Thêm vào giỏ') or contains(@value,'Mua ngay')]"));
+        return required(
+                By.cssSelector("form[action*='/cart/add'] button[name='add'],form[action*='/cart/add'] input[name='add'],form[action*='/cart/add'] button[type='submit'],form[action*='/cart/add'] input[type='submit']"),
+                By.xpath("//button[contains(normalize-space(.),'Thêm vào giỏ')] | //input[contains(@value,'Thêm vào giỏ')]"),
+                By.cssSelector("main button[aria-label*='giỏ' i],main button[aria-label*='cart' i],main button[title*='giỏ' i],main button[title*='cart' i],#MainContent button[aria-label*='giỏ' i],#MainContent button[aria-label*='cart' i],.product-form button[aria-label*='giỏ' i],.product-form button[aria-label*='cart' i]"),
+                By.xpath("//button[contains(normalize-space(.),'Mua ngay')] | //input[contains(@value,'Mua ngay')]")
+        );
     }
     protected boolean availableToAdd() {
         WebElement add = maybe(By.xpath("//button[contains(normalize-space(.),'Thêm vào giỏ') or contains(normalize-space(.),'Mua ngay')] | //input[contains(@value,'Thêm vào giỏ') or contains(@value,'Mua ngay')]"));
         return add != null && add.isEnabled();
     }
     protected void addToCart() {
-        click(addButton());
+        String productName = maybe(By.cssSelector("h1")) == null ? "" : maybe(By.cssSelector("h1")).getText().trim();
+        WebElement addControl = addButton();
+        String addControlInfo = String.valueOf(((JavascriptExecutor) driver).executeScript(
+                "const e=arguments[0],f=e.form;return JSON.stringify({tag:e.tagName,text:e.innerText,value:e.value,name:e.name,aria:e.getAttribute('aria-label'),title:e.title,cls:e.className,form:f&&{action:f.action,method:f.method,valid:f.checkValidity(),controls:[...f.elements].map(x=>({name:x.name,value:x.value,type:x.type,disabled:x.disabled,checked:x.checked}))},html:e.outerHTML.slice(0,500)});",
+                addControl));
+        click(addControl);
         // KHÔNG dùng body().contains("giỏ hàng") vì chữ "Giỏ hàng" có sẵn trong header.
-        wait.until(d -> d.getCurrentUrl().contains("/cart") || d.getCurrentUrl().contains("/checkout") ||
-                body().toLowerCase(Locale.ROOT).matches("(?s).*(đã thêm vào giỏ|thêm vào giỏ hàng thành công|đã thêm sản phẩm).*" ) ||
-                displayed(By.cssSelector(".toast-success, .cart-notification, .notification-success, .cart-drawer.open, .mini-cart.active")));
+        try {
+            wait.until(d -> d.getCurrentUrl().contains("/cart") || d.getCurrentUrl().contains("/checkout") ||
+                    body().toLowerCase(Locale.ROOT).matches("(?s).*(đã thêm vào giỏ|thêm vào giỏ hàng thành công|đã thêm sản phẩm).*" ) ||
+                    displayed(By.cssSelector(".toast-success, .cart-notification, .notification-success, .cart-drawer.open, .mini-cart.active")));
+        } catch (org.openqa.selenium.TimeoutException noAddFeedback) {
+            // Some product pages add asynchronously without a toast or redirect.
+            // Verify the actual cart contents instead of treating missing feedback
+            // as proof that the click failed.
+            goCart();
+            String cartText = body();
+            assertTrue("Sản phẩm không xuất hiện trong giỏ sau khi bấm Thêm vào giỏ: " + productName
+                            + "; nút được bấm=" + addControlInfo
+                            + "; giỏ=" + cartText.substring(0, Math.min(cartText.length(), 500)),
+                    !productName.isBlank() && foldVietnamese(cartText).contains(foldVietnamese(productName)));
+        }
     }
     protected void goCart() { open(BASE + "/cart"); }
     protected void goCheckout() {
+        if (driver.getCurrentUrl().contains("/checkout")) return;
+        Set<String> windowsBeforeClick = new HashSet<>(driver.getWindowHandles());
         WebElement button = maybe(
+                By.cssSelector("a[href*='/checkout'],button[name='checkout'],input[name='checkout']"),
                 By.xpath("//a[contains(normalize-space(.),'Tiến hành thanh toán')] | //button[contains(normalize-space(.),'Tiến hành thanh toán')]"),
                 By.xpath("//a[contains(normalize-space(.),'Thanh toán đơn hàng')] | //button[contains(normalize-space(.),'Thanh toán đơn hàng')]"),
-                By.xpath("//a[contains(normalize-space(.),'Thanh toán')] | //button[contains(normalize-space(.),'Thanh toán')]")
+                By.xpath("//button[normalize-space(.)='Thanh toán'] | //a[normalize-space(.)='Thanh toán']")
         );
         assertNotNull("Không tìm được nút thanh toán ở trang giỏ hàng", button);
         click(button);
-        wait.until(d -> d.getCurrentUrl().contains("/checkout"));
+        new WebDriverWait(driver, Duration.ofSeconds(30)).until(d -> {
+            if (d.getCurrentUrl().contains("/checkout")) return true;
+            Set<String> openedWindows = new HashSet<>(d.getWindowHandles());
+            openedWindows.removeAll(windowsBeforeClick);
+            if (!openedWindows.isEmpty()) {
+                d.switchTo().window(openedWindows.iterator().next());
+                return d.getCurrentUrl().contains("/checkout");
+            }
+            return false;
+        });
     }
     protected void addAvailableFixture() {
         String url = fixture("availableProductUrl");
         product(url);
-        // Chọn rõ một phiên bản trước khi kiểm tra nút mua.
         if (!options().isEmpty()) {
             for (int i = 0; i < options().size(); i++) {
                 chooseOption(i);
                 if (availableToAdd() && !body().toLowerCase(Locale.ROOT).contains("vui lòng chọn phiên bản")) break;
             }
         }
-        // Đừng chuyển thành SKIPPED: đây là dữ liệu nền cho toàn bộ luồng thanh toán.
-        // Nếu mất hàng, phải báo FAIL rõ ràng để đổi URL fixture.
         assertTrue("Fixture availableProductUrl không mua được: " + url + ". Chọn sản phẩm còn hàng và chọn đúng phiên bản.", availableToAdd());
         addToCart();
+    }
+    protected void addAvailableFixture(String primaryUrl, String backupUrl) {
+        AssertionError lastAddFailure = null;
+        List<String> productUrls = new ArrayList<>();
+        if (primaryUrl != null && !primaryUrl.isBlank()) productUrls.add(primaryUrl.trim());
+        if (backupUrl != null && !backupUrl.isBlank() && !backupUrl.trim().equals(primaryUrl)) productUrls.add(backupUrl.trim());
+        for (String url : productUrls) {
+            product(url);
+            // Button enabled is not enough: some products have one sold-out
+            // variant while another is purchasable. Verify every visible choice
+            // against the actual cart, then try the configured backup product.
+            int variantCount = Math.max(1, options().size());
+            for (int i = 0; i < variantCount; i++) {
+                if (i > 0) product(url);
+                if (!options().isEmpty()) chooseOption(i);
+                if (!availableToAdd()) continue;
+                try {
+                    addToCart();
+                    return;
+                } catch (AssertionError addFailure) {
+                    lastAddFailure = addFailure;
+                }
+            }
+        }
+        if (lastAddFailure != null) {
+            throw new AssertionError("Không thêm được biến thể nào từ availableProductUrl/secondAvailableProductUrl: "
+                    + productUrls, lastAddFailure);
+        }
+        assertTrue("Không tìm được fixture sản phẩm có thể mua: " + productUrls, false);
     }
     protected void navigateToCheckoutAfterBuy() {
         // KICAP có thể dùng nút "Mua ngay" để đi thẳng tới checkout.

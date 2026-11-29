@@ -22,19 +22,31 @@ import static org.junit.Assert.*;
 public class SearchFilterTest extends HoangMinhTuan_KicapBaseTest_21130600_ASM8 {
     private static final String COLLECTION = BASE + "/collections/all";
     private static final By SEARCH_INPUT = By.cssSelector("#kicap-header-search-input[name='query']");
+    private static final By COLLECTION_PRODUCT_LINKS = By.cssSelector(".kicap-collection-card h2 a,.kicap-collection-card h3 a");
+
+    @Override protected void open(String url) {
+        super.open(url);
+        dismissSafetyNoticeIfPresent();
+    }
+
+    private void dismissSafetyNoticeIfPresent() {
+        WebElement notice = maybe(By.xpath("//button[contains(normalize-space(.),'Tôi đã hiểu, tiếp tục mua sắm') or contains(normalize-space(.),'Tôi đã hiểu, tiếp tục thanh toán')]"),
+                By.cssSelector("button[aria-label='Đóng thông báo an toàn'],.safety-modal button.close"));
+        if (notice != null) click(notice);
+    }
 
     private void waitForCollectionUpdate(WebElement oldCard) {
         if (oldCard != null) {
             try { wait.until(ExpectedConditions.stalenessOf(oldCard)); }
             catch (org.openqa.selenium.TimeoutException ignored) { }
         }
-        wait.until(d -> !visible(By.cssSelector(".kicap-collection-card h2 a")).isEmpty()
+        wait.until(d -> !visible(COLLECTION_PRODUCT_LINKS).isEmpty()
                 || body().contains("Chưa có sản phẩm phù hợp"));
     }
 
     private void collection() {
         open(COLLECTION);
-        wait.until(d -> !visible(By.cssSelector(".kicap-collection-card h2 a")).isEmpty());
+        wait.until(d -> !visible(COLLECTION_PRODUCT_LINKS).isEmpty());
     }
 
     private List<String> productTitles() {
@@ -42,6 +54,10 @@ public class SearchFilterTest extends HoangMinhTuan_KicapBaseTest_21130600_ASM8 
                 "return Array.from(document.querySelectorAll('main h2 a[href^=\"/\"],main h3 a[href^=\"/\"]')).map(e=>e.innerText.trim()).filter(Boolean)");
         if (value instanceof List<?>) return ((List<?>) value).stream().map(String::valueOf).distinct().collect(Collectors.toList());
         return List.of();
+    }
+
+    private List<String> productCardTexts() {
+        return visible(By.cssSelector(".kicap-collection-card")).stream().map(WebElement::getText).collect(Collectors.toList());
     }
 
     private List<Long> productPrices() {
@@ -129,12 +145,13 @@ public class SearchFilterTest extends HoangMinhTuan_KicapBaseTest_21130600_ASM8 
 
     private void applyCustomPrice(String min, String max) {
         List<WebElement> fields = visible(By.cssSelector("input[type='number'],input[name*='min'],input[name*='max'],input[placeholder*='Giá']"));
-        Assume.assumeTrue("Trang hiện tại không hỗ trợ nhập khoảng giá tùy chỉnh", fields.size() >= 2);
+        assertTrue("Không tìm thấy hai ô nhập khoảng giá tùy chỉnh", fields.size() >= 2);
+        WebElement oldCard = maybe(By.cssSelector(".kicap-collection-card"));
         fields.get(0).clear(); fields.get(0).sendKeys(min);
         fields.get(1).clear(); fields.get(1).sendKeys(max);
         WebElement apply = maybe(By.xpath("//*[self::button or self::a][contains(normalize-space(.),'Áp dụng') or contains(normalize-space(.),'Apply')]"));
         if (apply != null) click(apply); else fields.get(1).sendKeys(Keys.ENTER);
-        pauseAfterAction();
+        waitForCollectionUpdate(oldCard);
     }
 
     private void assertPricesInRange(long min, long max) {
@@ -161,43 +178,57 @@ public class SearchFilterTest extends HoangMinhTuan_KicapBaseTest_21130600_ASM8 
     @Test public void searchFilter03_searchProductCode() {
         submitSearch("KC84");
         assertTrue(driver.getCurrentUrl().contains("/search"));
-        assertTrue("Không thấy kết quả KC84", body().toLowerCase(Locale.ROOT).contains("kc84"));
+        List<String> matches = productTitles().stream().filter(t -> fold(t).contains("kc84")).collect(Collectors.toList());
+        assertFalse("Không thấy sản phẩm thuộc dòng KC84", matches.isEmpty());
+        assertEquals("Có kết quả không thuộc dòng KC84", productTitles().size(), matches.size());
     }
 
     @Test public void searchFilter04_searchAutocompleteAppears() {
         open(BASE); WebElement input = searchInput(); input.clear(); input.sendKeys("keycap");
-        List<WebElement> suggestions = visible(By.cssSelector("[role='option'],.search-suggest a,.predictive-search a,[class*='suggest'] a"));
-        Assume.assumeTrue("Website không hiển thị autocomplete khi nhập từ khóa", !suggestions.isEmpty());
-        assertTrue("Popup gợi ý không hiển thị tên sản phẩm", !suggestions.get(0).getText().trim().isEmpty());
+        List<WebElement> suggestions = visible(By.cssSelector(".search-suggest a,.predictive-search a,[role='option']"));
+        assertFalse("Không xuất hiện dropdown autocomplete", suggestions.isEmpty());
+        assertTrue("Autocomplete chỉ nên hiển thị tối đa 5 gợi ý", suggestions.size() <= 5);
+        for (WebElement suggestion : suggestions) {
+            assertFalse("Gợi ý thiếu tên sản phẩm", suggestion.getText().trim().isEmpty());
+            assertFalse("Gợi ý thiếu ảnh sản phẩm", suggestion.findElements(By.cssSelector("img")).isEmpty());
+            assertTrue("Gợi ý thiếu giá sản phẩm", suggestion.getText().matches("(?s).*\\d[\\d.,]*\\s*(?:₫|đ|VND).*"));
+        }
     }
 
     @Test public void searchFilter05_openProductFromAutocomplete() {
         open(BASE); WebElement input = searchInput(); input.clear(); input.sendKeys("keycap");
         List<WebElement> suggestions = visible(By.cssSelector("[role='option'] a,.search-suggest a,.predictive-search a,[class*='suggest'] a"));
-        Assume.assumeTrue("Website không có liên kết autocomplete để mở sản phẩm", !suggestions.isEmpty());
+        assertFalse("Website không có liên kết autocomplete để mở sản phẩm", suggestions.isEmpty());
         WebElement suggestion = suggestions.get(0);
+        String expectedProduct = suggestion.getText().trim().split("\\R")[0];
         click(suggestion);
         wait.until(d -> d.getCurrentUrl().matches(".*(/products/|/[^/?#]+)$"));
         assertFalse("Click gợi ý không mở trang sản phẩm", driver.getCurrentUrl().contains("/search"));
+        assertTrue("Trang chi tiết không khớp sản phẩm đã chọn", body().contains(expectedProduct));
     }
 
     @Test public void searchFilter06_searchIgnoresLetterCase() {
         submitSearch("keycap"); List<String> lower = productTitles().stream().map(this::fold).sorted().collect(Collectors.toList());
+        int lowerCount = productTitles().size();
         submitSearch("KEYCAP"); List<String> upper = productTitles().stream().map(this::fold).sorted().collect(Collectors.toList());
+        int upperCount = productTitles().size();
         assertEquals("Kết quả tìm kiếm phân biệt chữ hoa/thường", lower, upper);
+        assertEquals("Số lượng kết quả phân biệt chữ hoa/thường", lowerCount, upperCount);
     }
 
     @Test public void searchFilter07_searchWithVietnameseAccents() {
         submitSearch("Nút phím");
         assertTrue(driver.getCurrentUrl().contains("/search"));
-        assertFalse("Tìm kiếm từ khóa có dấu không trả kết quả", productTitles().isEmpty());
+        assertTrue("Không có sản phẩm khớp từ khóa Nút phím",
+                productTitles().stream().anyMatch(t -> fold(t).contains("nut phim")));
     }
 
     @Test public void searchFilter08_searchWithoutVietnameseAccents() {
-        submitSearch("Nut phim");
+        submitSearch("Nút phím"); List<String> accented = productTitles().stream().map(this::fold).sorted().collect(Collectors.toList());
+        submitSearch("Nut phim"); List<String> unaccented = productTitles().stream().map(this::fold).sorted().collect(Collectors.toList());
         assertTrue(driver.getCurrentUrl().contains("/search"));
-        assertTrue("Không có kết quả tương đương từ khóa không dấu", !productTitles().isEmpty()
-                || body().toLowerCase(Locale.ROOT).contains("không tìm thấy"));
+        assertFalse("Từ khóa có dấu không có kết quả", accented.isEmpty());
+        assertEquals("Tìm kiếm không dấu phải trả cùng danh sách", accented, unaccented);
     }
 
     @Test public void searchFilter09_trimSearchWhitespace() {
@@ -210,6 +241,9 @@ public class SearchFilterTest extends HoangMinhTuan_KicapBaseTest_21130600_ASM8 
         submitSearch("@#$%^&");
         assertFalse("Trang tìm kiếm trả lỗi 500", driver.getTitle().contains("500") || body().contains("Internal Server Error"));
         assertTrue(driver.getCurrentUrl().contains("/search"));
+        assertTrue("Ký tự đặc biệt phải hiển thị trạng thái không có kết quả",
+                body().toLowerCase(Locale.ROOT).contains("không tìm thấy")
+                        || body().toLowerCase(Locale.ROOT).contains("không có sản phẩm phù hợp"));
     }
 
     @Test public void searchFilter11_scriptInputIsSanitized() {
@@ -221,8 +255,12 @@ public class SearchFilterTest extends HoangMinhTuan_KicapBaseTest_21130600_ASM8 
 
     @Test public void searchFilter12_noMatchShowsEmptyState() {
         submitSearch("xyzabc123999");
-        assertTrue("Không thấy thông báo không có kết quả", body().toLowerCase(Locale.ROOT).contains("không tìm thấy")
-                || body().toLowerCase(Locale.ROOT).contains("no results") || productTitles().isEmpty());
+        String text = body().toLowerCase(Locale.ROOT);
+        assertTrue("Không thấy thông báo không có kết quả", text.contains("không tìm thấy")
+                || text.contains("không có sản phẩm nào phù hợp") || text.contains("no results"));
+        assertTrue("Thiếu gợi ý sản phẩm hoặc nút quay lại trang chủ",
+                !visible(By.cssSelector(".kicap-collection-card,a[href='/'],a[href='/' i]")).isEmpty()
+                        || text.contains("trang chủ") || text.contains("home"));
     }
 
     @Test public void searchFilter13_emptyQueryDoesNotBreakPage() {
@@ -235,13 +273,15 @@ public class SearchFilterTest extends HoangMinhTuan_KicapBaseTest_21130600_ASM8 
     @Test public void searchFilter14_filterByBrand() {
         collection(); clickFilter("Akko");
         assertFalse("Bộ lọc thương hiệu không trả sản phẩm", productTitles().isEmpty());
-        assertTrue("Có sản phẩm không thuộc Akko", productTitles().stream().allMatch(t -> fold(t).contains("akko")));
+        assertTrue("Có sản phẩm không thuộc Akko", productCardTexts().stream().allMatch(t -> fold(t).contains("akko")));
     }
 
     @Test public void searchFilter15_selectMultipleBrands() {
         collection(); clickFilter("Akko"); clickFilter("Monsgeek");
         assertFalse("Bộ lọc nhiều thương hiệu không trả sản phẩm", productTitles().isEmpty());
         assertTrue("Chưa chọn cả hai thương hiệu", selectedFilter("filter-akko") && selectedFilter("filter-monsgeek"));
+        assertTrue("Kết quả thiếu sản phẩm Akko", productCardTexts().stream().anyMatch(t -> fold(t).contains("akko")));
+        assertTrue("Kết quả thiếu sản phẩm MonsGeek", productCardTexts().stream().anyMatch(t -> fold(t).contains("monsgeek")));
     }
 
     @Test public void searchFilter16_filterPriceUnder500000() {
@@ -251,12 +291,14 @@ public class SearchFilterTest extends HoangMinhTuan_KicapBaseTest_21130600_ASM8 
     }
 
     @Test public void searchFilter17_filterPrice500000To1500000() {
-        collection(); clickFilter("500.000đ - 1.000.000đ"); assertPricesInRange(500000, 1000000);
+        collection(); clickFilter("500.000đ - 1.500.000đ"); assertPricesInRange(500000, 1500000);
     }
 
     @Test public void searchFilter18_filterPriceOver2000000() {
-        collection();
-        Assume.assumeTrue("Website chỉ cung cấp bộ lọc giá trên 1.000.000đ, không có ngưỡng trên 2.000.000đ", false);
+        collection(); applyCustomPrice("2000001", "999999999");
+        List<Long> prices = productPrices();
+        assertFalse("Không có sản phẩm trên 2.000.000đ", prices.isEmpty());
+        assertTrue("Có sản phẩm không vượt 2.000.000đ", prices.stream().allMatch(p -> p > 2000000));
     }
 
     @Test public void searchFilter19_customPriceRange() {
@@ -266,9 +308,12 @@ public class SearchFilterTest extends HoangMinhTuan_KicapBaseTest_21130600_ASM8 
     @Test public void searchFilter20_rejectInvalidPriceRange() {
         collection(); applyCustomPrice("1000000", "200000");
         String text = body().toLowerCase(Locale.ROOT);
-        assertTrue("Không báo lỗi hoặc chuẩn hóa khoảng giá min > max", text.contains("không được lớn hơn")
-                || text.contains("không hợp lệ") || text.contains("invalid") || text.contains("1000000")
-                || text.contains("1.000.000"));
+        List<WebElement> fields = visible(By.cssSelector("input[type='number'],input[name*='min'],input[name*='max'],input[placeholder*='Giá']"));
+        assertTrue("Không báo lỗi, không chuẩn hóa, hoặc không hoán đổi min/max", text.contains("không được lớn hơn")
+                || text.contains("không hợp lệ") || text.contains("invalid")
+                || (fields.size() >= 2 && Long.parseLong(attr(fields.get(0), "value").replaceAll("[^0-9]", ""))
+                    <= Long.parseLong(attr(fields.get(1), "value").replaceAll("[^0-9]", "")))
+                || (!productPrices().isEmpty() && productPrices().stream().allMatch(p -> p >= 200000 && p <= 1000000)));
     }
 
     @Test public void searchFilter21_filterInStockProducts() {
@@ -278,26 +323,33 @@ public class SearchFilterTest extends HoangMinhTuan_KicapBaseTest_21130600_ASM8 
     }
 
     @Test public void searchFilter22_combineBrandAndPriceFilters() {
-        collection(); clickFilter("Akko"); clickFilter("500.000đ - 1.000.000đ");
+        collection(); clickFilter("Akko"); clickFilter("500.000đ - 1.500.000đ");
         assertTrue("Bộ lọc Akko chưa được chọn", selectedFilter("filter-akko"));
-        if (!productPrices().isEmpty()) assertPricesInRange(500000, 1000000);
-        else assertTrue("Kết quả trống không có thông báo", body().contains("Chưa có sản phẩm phù hợp"));
+        assertTrue("Kết quả có sản phẩm ngoài thương hiệu Akko", productCardTexts().stream().allMatch(t -> fold(t).contains("akko")));
+        assertPricesInRange(500000, 1500000);
     }
 
     @Test public void searchFilter23_removeOneSelectedFilter() {
-        collection(); clickFilter("Akko"); clickFilter("300.000đ - 500.000đ");
+        collection();
+        clickFilter("Giá dưới 100.000đ"); clickFilter("100.000đ - 200.000đ");
+        clickFilter("200.000đ - 300.000đ"); clickFilter("300.000đ - 500.000đ"); clickFilter("Akko");
         uncheckFilter("Akko");
         wait.until(d -> !selectedFilter("filter-akko"));
-        assertTrue("Bộ lọc giá còn lại chưa được giữ", selectedFilter("filter-300-000d-500-000d"));
-        if (!productPrices().isEmpty()) assertPricesInRange(300000, 500000);
-        else assertTrue("Kết quả trống không có thông báo", body().contains("Chưa có sản phẩm phù hợp"));
+        assertTrue("Bộ lọc khoảng giá còn lại chưa được giữ", !productPrices().isEmpty()
+                ? productPrices().stream().allMatch(p -> p <= 500000) : body().contains("Chưa có sản phẩm phù hợp"));
     }
 
     @Test public void searchFilter24_clearAllFilters() {
-        collection(); clickFilter("Akko"); clickFilter("300.000đ - 500.000đ");
-        uncheckFilter("Akko"); uncheckFilter("300.000đ - 500.000đ");
+        collection(); List<String> original = productTitles().stream().map(this::fold).sorted().collect(Collectors.toList());
+        clickFilter("Akko"); clickFilter("300.000đ - 500.000đ");
+        WebElement clear = maybe(By.xpath("//*[self::a or self::button][contains(normalize-space(.),'Xóa tất cả') or contains(normalize-space(.),'Clear all')]"));
+        if (clear != null) click(clear);
+        else { uncheckFilter("Akko"); uncheckFilter("300.000đ - 500.000đ"); }
         assertFalse("Bộ lọc thương hiệu còn được chọn", selectedFilter("filter-akko"));
         assertFalse("Bộ lọc giá còn được chọn", selectedFilter("filter-300-000d-500-000d"));
+        assertTrue("Các bộ lọc chưa được xóa hết", driver.findElements(By.cssSelector("main input[type='checkbox']:checked,main input[type='radio']:checked")).isEmpty());
+        assertEquals("Danh sách chưa trở về toàn bộ sản phẩm ban đầu", original,
+                productTitles().stream().map(this::fold).sorted().collect(Collectors.toList()));
     }
 
     @Test public void searchFilter25_sortPriceAscending() {
@@ -326,9 +378,12 @@ public class SearchFilterTest extends HoangMinhTuan_KicapBaseTest_21130600_ASM8 
         WebElement option = sort.getOptions().stream().filter(o -> fold(o.getText()).contains("moi nhat")
                 || fold(o.getText()).contains("ban chay")).findFirst()
                 .orElseThrow(() -> new AssertionError("Không có tùy chọn Mới nhất/Bán chạy nhất"));
+        String chosenValue = option.getAttribute("value");
         WebElement oldCard = maybe(By.cssSelector(".kicap-collection-card"));
-        sort.selectByValue(option.getAttribute("value")); waitForCollectionUpdate(oldCard);
+        sort.selectByValue(chosenValue); waitForCollectionUpdate(oldCard);
         assertFalse("Danh sách rỗng sau khi sắp xếp", productTitles().isEmpty());
+        assertEquals("Tùy chọn Mới nhất/Bán chạy chưa được áp dụng", chosenValue,
+                new Select(required(By.id("kicap-collection-sort"))).getFirstSelectedOption().getAttribute("value"));
     }
 
     @Test public void searchFilter29_sortAfterApplyingPriceFilter() {
