@@ -6,7 +6,7 @@ import java.util.List;
 import static org.junit.Assert.*;
 
 @FixMethodOrder(MethodSorters.NAME_ASCENDING)
-public class HoangMinhTuan_ProductDetails_21130600_ASM8 extends HoangMinhTuan_KicapBaseTest_21130600_ASM8 {
+public class HoangMinhTuan_ProductDetails extends HoangMinhTuan_KicapBaseTest {
     @Test public void TC_CTSP_01_MoTrangChiTiet() {
         open(BASE + "/ban-phim-co");
         WebElement link = required(By.xpath("//a[contains(@href,'/cidoo-qk75')]"));

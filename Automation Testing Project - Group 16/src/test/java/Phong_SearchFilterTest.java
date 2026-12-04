@@ -1,5 +1,4 @@
 import org.junit.Test;
-import org.junit.Assume;
 import org.openqa.selenium.By;
 import org.openqa.selenium.JavascriptExecutor;
 import org.openqa.selenium.Keys;
@@ -19,7 +18,7 @@ import java.util.stream.Collectors;
 import static org.junit.Assert.*;
 
 /** Search and filter tests mapped to Search Filter cases 01–30 in the Group 16 workbook. */
-public class SearchFilterTest extends HoangMinhTuan_KicapBaseTest_21130600_ASM8 {
+public class Phong_SearchFilterTest extends HoangMinhTuan_KicapBaseTest {
     private static final String COLLECTION = BASE + "/collections/all";
     private static final By SEARCH_INPUT = By.cssSelector("#kicap-header-search-input[name='query']");
     private static final By COLLECTION_PRODUCT_LINKS = By.cssSelector(".kicap-collection-card h2 a,.kicap-collection-card h3 a");

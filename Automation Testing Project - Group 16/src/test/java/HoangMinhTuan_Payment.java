@@ -6,7 +6,7 @@ import java.util.List;
 import static org.junit.Assert.*;
 
 @FixMethodOrder(MethodSorters.NAME_ASCENDING)
-public class HoangMinhTuan_Payment_21130600_ASM8 extends HoangMinhTuan_KicapBaseTest_21130600_ASM8 {
+public class HoangMinhTuan_Payment extends HoangMinhTuan_KicapBaseTest {
     private void orderIfAllowed() {
         allowOrderOrSkip();
         click(placeOrderButton());

@@ -22,7 +22,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import static org.junit.Assert.*;
 
-public abstract class HoangMinhTuan_KicapBaseTest_21130600_ASM8 {
+public abstract class HoangMinhTuan_KicapBaseTest {
     protected static final String BASE = "https://kicap.vn";
     // Phải nạp dữ liệu TRƯỚC khi khởi tạo PRODUCT/VARIANT.
     private static final Properties FIXTURE_PROPERTIES = loadFixtureProperties();

@@ -6,7 +6,7 @@ import java.util.List;
 import static org.junit.Assert.*;
 
 @FixMethodOrder(MethodSorters.NAME_ASCENDING)
-public class HoangMinhTuan_ProductVersion_21130600_ASM8 extends HoangMinhTuan_KicapBaseTest_21130600_ASM8 {
+public class HoangMinhTuan_ProductVersion extends HoangMinhTuan_KicapBaseTest {
     private void openVariant() { product(VARIANT); }
     private String choose(String key, int fallback) {
         return chooseOption(Integer.parseInt(config(key, String.valueOf(fallback))));
