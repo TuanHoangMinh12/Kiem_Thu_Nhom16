@@ -16,7 +16,7 @@ import java.util.stream.Collectors;
 import static org.junit.Assert.*;
 
 /** Kiểm thử Sổ địa chỉ (Address Book) cho 30 test case (01–30). */
-public class AddressBookTest extends HoangMinhTuan_KicapBaseTest_21130600_ASM8 {
+public class Phong_AddressBookTest extends HoangMinhTuan_KicapBaseTest {
 
     private static final String ADDRESSES_URL = BASE + "/account/addresses";
 

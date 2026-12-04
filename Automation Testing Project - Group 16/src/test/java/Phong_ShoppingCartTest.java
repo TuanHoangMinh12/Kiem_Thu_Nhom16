@@ -13,7 +13,7 @@ import java.util.regex.Pattern;
 import static org.junit.Assert.*;
 
 /** Shopping-cart checks mapped to Shopping Cart test cases 01–30 in the Group 16 workbook. */
-public class ShoppingCartTest extends HoangMinhTuan_KicapBaseTest_21130600_ASM8 {
+public class Phong_ShoppingCartTest extends HoangMinhTuan_KicapBaseTest {
     private static final String CART_URL = BASE + "/cart";
     private static final By QUANTITY = By.cssSelector(
             ".kicap-cart__items > .kicap-cart__item .kicap-cart__item-qty b," +

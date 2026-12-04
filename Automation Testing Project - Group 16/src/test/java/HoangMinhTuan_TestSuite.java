@@ -9,10 +9,10 @@ import org.junit.runners.Suite;
  */
 @RunWith(Suite.class)
 @Suite.SuiteClasses({
-        HoangMinhTuan_ProductDetails_21130600_ASM8.class,
-        HoangMinhTuan_ProductVersion_21130600_ASM8.class,
-        HoangMinhTuan_Payment_21130600_ASM8.class
+        HoangMinhTuan_ProductDetails.class,
+        HoangMinhTuan_ProductVersion.class,
+        HoangMinhTuan_Payment.class
 })
-public class ASM8TestSuite {
+public class HoangMinhTuan_TestSuite {
 
 }
