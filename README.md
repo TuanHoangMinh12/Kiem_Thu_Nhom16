@@ -1,61 +1,65 @@
 # Kiem_Thu_Nhom16
 
-📑 [Group16_Kicap ↗](https://docs.google.com/spreadsheets/d/1HAOZP0kDQvTGs2qv71Q9bZUtfipMwK7T/edit?usp=sharing&ouid=116737389152211292574&rtpof=true&sd=true)
+📑 [Group16_Kicap ↗](https://drive.google.com/drive/folders/1FVGLeF8UthA2NsTczZ1Tv6CyjEUVCWxm?usp=sharing)
 
 ## README – HƯỚNG DẪN CÀI ĐẶT VÀ CHẠY AUTOMATION TESTING PROJECT - GROUP16
 
-**Dự án:** Nhóm 16 tự động hóa kiểm thử giao diện và luồng mua sắm trên [Kicap.vn](https://kicap.vn/).
+## 1. Tổng quan dự án
 
-**Công nghệ:** Java 17, Selenium WebDriver, JUnit 4, Maven, IntelliJ IDEA và Google Chrome.
+Nhóm 16 tự động hóa kiểm thử giao diện và các luồng mua sắm trên [Kicap.vn](https://kicap.vn/), từ tìm sản phẩm và chọn phiên bản đến giỏ hàng, thanh toán và quản lý sổ địa chỉ.
 
-**Thành viên và phạm vi:**
+## 2. Thành viên và phân công
 
-| Thành viên | Chức năng | Test Suite |
+| Thành viên | Chức năng phụ trách | Test Suite |
 | --- | --- | --- |
-| Hoàng Minh Tuấn – 21130600 | Chi tiết sản phẩm, Phiên bản sản phẩm, Thanh toán | `ASM8TestSuite` – 75 ca |
-| Nguyễn Trần Thanh Phong | Giỏ hàng, Tìm kiếm và Lọc, Sổ địa chỉ | `PhongTestSuite` – 90 ca |
+| Hoàng Minh Tuấn – 21130600 | Chi tiết sản phẩm, Phiên bản sản phẩm, Thanh toán | `ASM8TestSuite` (75 ca) |
+| Nguyễn Trần Thanh Phong | Giỏ hàng, Tìm kiếm và Lọc, Sổ địa chỉ | `PhongTestSuite` (90 ca) |
 
-**Thư mục:** Trong `Automation Testing Project - Group 16/`, mã test nằm ở `src/test/java/`; `pom.xml` và `kicap-test.properties` nằm ở cấp gốc của module.
+## 3. Công nghệ và cấu trúc thư mục
 
-## 1. Cài đặt
+**Công cụ:** Java 17, Selenium WebDriver, JUnit 4, Maven (Surefire), IntelliJ IDEA và Google Chrome.
 
-- Cài **JDK 17**, **Google Chrome** và **IntelliJ IDEA**. Cài **Maven** nếu chạy bằng Terminal.
-- Mở `pom.xml` trong thư mục `Automation Testing Project - Group 16`, chọn **Project SDK: JDK 17** và **Maven → Reload All Maven Projects**.
-
-## 2. Cấu hình
-
-Kiểm tra `kicap-test.properties` cùng cấp với `pom.xml`:
-
-```properties
-productUrl=https://kicap.vn/cidoo-qk75
-variantUrl=https://kicap.vn/weikav-nut75
-availableProductUrl=https://kicap.vn/cidoo-qk75
-availableVariantUrl=https://kicap.vn/cidoo-qk75
-colorAvailableUrl=https://kicap.vn/cidoo-qk75
-preorderUrl=https://kicap.vn/weikav-nut75
-over800kAvailableUrl=https://kicap.vn/cidoo-qk75
-allowRealOrders=false
-actionDelayMs=200
+```text
+Kiem_Thu_Nhom16/
+├── README.md
+└── Automation Testing Project - Group 16/
+    ├── pom.xml
+    ├── kicap-test.properties
+    ├── src/test/java/                # Test scripts và hai class Test Suite
+    ├── Envidence - Group16/          # Ảnh minh chứng do test lưu
+    └── target/surefire-reports/      # Báo cáo được Maven tạo sau khi chạy
 ```
 
-Trong **Run → Edit Configurations**, chọn **JRE: Java 17** và **Working directory** là thư mục chứa `pom.xml`.
+## 4. Cài đặt và cấu hình
 
-## 3. Chạy project
-**Cách 1: Chạy bằng IntelliJ IDEA**
+1. Cài **JDK 17** và **Google Chrome**. Dùng **IntelliJ IDEA** để chạy từ IDE hoặc cài **Maven** để chạy từ Terminal. Kiểm tra `java -version` và `mvn -version` nếu dùng Terminal.
+2. Trong IntelliJ, mở thư mục chứa `pom.xml`, chọn **Project SDK: JDK 17**, rồi **Maven → Reload All Maven Projects**. Trong **Run → Edit Configurations**, chọn **JRE: Java 17** và đặt **Working directory** là thư mục chứa `pom.xml`.
+3. Kiểm tra URL sản phẩm trong `kicap-test.properties`. Giữ cấu hình sau khi test trên website thật:
 
-1. Mở file `ASM8TestSuite.java`.
-2. Nhấn chuột phải và chọn **Run 'ASM8TestSuite'**.
-3. Chờ Test Suite hoàn thành và xem kết quả.
+## 5. Chạy test riêng và chạy cả nhóm
 
-**Cách 2: Chạy bằng Maven**
-Mở Terminal tại thư mục `Automation Testing Project - Group 16` và nhập:
+**IntelliJ:** Trong `src/test/java/`, nhấn chuột phải vào `ASM8TestSuite.java` (Tuấn) hoặc `PhongTestSuite.java` (Phong) và chọn **Run**. Muốn chạy một chức năng hoặc một test case, mở class tương ứng rồi chọn **Run** cạnh tên class hoặc phương thức test.
+
+**Maven:** Từ thư mục gốc repo, mở Terminal và chạy:
 
 ```bash
-mvn test -Dtest=ASM8TestSuite
+cd "Automation Testing Project - Group 16"
+
+# Suite của Tuấn
+mvn -Dtest=ASM8TestSuite test
+
+# Suite của Phong
+mvn -Dtest=PhongTestSuite test
+
+# Chạy toàn bộ hai suite của nhóm trong một lần
+mvn "-Dtest=ASM8TestSuite,PhongTestSuite" test
 ```
 
-## 4. Xem Test Report và ảnh minh chứng
+Ví dụ chạy riêng một chức năng: `mvn -Dtest=HoangMinhTuan_Payment_21130600_ASM8 test` (Thanh toán của Tuấn) hoặc `mvn -Dtest=ShoppingCartTest test` (Giỏ hàng của Phong).
 
-- **Kết quả chạy:** cửa sổ **Run** của IntelliJ hoặc `target/surefire-reports/` sau khi chạy Maven.
-- **Ảnh minh chứng:** thư mục `Envidence - Group16/`. Bảng tổng hợp ở tab **TestReport** trong link **Group16_Kicap** ở đầu trang.
-- **Kết quả tham chiếu:** Phần Tuấn ngày 28/11/2026 có **37 Pass, 13 Fail, 25 Ignored** trên 75 ca.
+## 6. Xem Test Reports và Screenshots
+
+- **Kết quả chạy:** xem cửa sổ **Run** trong IntelliJ hoặc các tệp `.txt` và `.xml` trong `target/surefire-reports/` sau khi chạy Maven.
+- **Ảnh minh chứng:** mở `screenshots/` trong thư mục chạy test. Tên ảnh có dạng `<TênClass>_<TênPhươngThức>.png`.
+- **Báo cáo tổng hợp:** mở tab **TestReport** trong [Group16_Kicap](https://drive.google.com/drive/folders/1FVGLeF8UthA2NsTczZ1Tv6CyjEUVCWxm?usp=drive_link). Lượt tham chiếu của Tuấn ngày **28/11/2026**: **37 Pass, 13 Fail, 25 Ignored** trên 75 ca.
+
